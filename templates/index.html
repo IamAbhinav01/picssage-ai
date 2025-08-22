@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>PicSage AI</title>
+        <link
+            href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="/static/styles.css" />
+    </head>
+    <body>
+        <div class="container">
+            <h1>PicSage AI</h1>
+
+            <div class="upload-section">
+                <label class="upload-btn" for="imageUpload">Upload Image</label>
+                <input type="file" id="imageUpload" accept="image/*" />
+                <img id="preview" class="image-preview" src="" alt="" style="display: none" />
+            </div>
+
+            <div class="question-section">
+                <input type="text" id="questionInput" placeholder="Ask a question about this image..." />
+                <button class="ask-btn" id="askBtn">Get Answer</button>
+            </div>
+
+            <div class="response-section" id="responseSection" style="display: none">
+                <h3>Response:</h3>
+                <p id="responseText"></p>
+            </div>
+        </div>
+
+        <script>
+            const imageUpload = document.getElementById("imageUpload");
+            const preview = document.getElementById("preview");
+            const askBtn = document.getElementById("askBtn");
+            const questionInput = document.getElementById("questionInput");
+            const responseSection = document.getElementById("responseSection");
+            const responseText = document.getElementById("responseText");
+
+            let uploadedImage = null;
+
+            imageUpload.addEventListener("change", () => {
+                const file = imageUpload.files[0];
+                if (!file) return;
+                uploadedImage = file;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    preview.src = reader.result;
+                    preview.style.display = "block";
+                };
+                reader.readAsDataURL(file);
+            });
+
+            askBtn.addEventListener("click", async () => {
+                if (!uploadedImage) {
+                    alert("Please upload an image first!");
+                    return;
+                }
+                const question = questionInput.value.trim();
+                if (!question) {
+                    alert("Please type a question.");
+                    return;
+                }
+
+                // Upload image and get character name
+                const formData = new FormData();
+                formData.append("image_file", uploadedImage);
+
+                try {
+                    const identifyResp = await fetch("/identify", {method: "POST", body: formData});
+                    const identifyData = await identifyResp.json();
+
+                    if (!identifyData.character) {
+                        responseText.textContent = "Could not identify character from the image.";
+                        responseSection.style.display = "block";
+                        return;
+                    }
+
+                    // Ask question about identified character
+                    const questionResp = await fetch("/question", {
+                        method: "POST",
+                        headers: {"Content-Type": "application/json"},
+                        body: JSON.stringify({name: identifyData.character, question: question}),
+                    });
+
+                    const questionData = await questionResp.json();
+
+                    // Show image + response
+                    responseText.innerHTML = `
+      <strong>Character:</strong> ${identifyData.character}<br>
+      <strong>Answer:</strong> ${questionData.answer}
+    `;
+                    responseSection.style.display = "block";
+                } catch (err) {
+                    console.error(err);
+                    responseText.textContent = "An error occurred. Please try again.";
+                    responseSection.style.display = "block";
+                }
+            });
+        </script>
+    </body>
+</html>
